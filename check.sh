@@ -27,7 +27,10 @@ fi
 
 jar="$work/bumpwise-$version.jar"
 if [ ! -f "$jar" ]; then
-  if ! curl -fsSL -A "bumpwise-action/1.1.2 curl" "https://gilware.com/bumpwise/cli/bumpwise-$version.jar" -o "$jar.part"; then
+  # the download counter files these under "action"; the self-test sets BUMPWISE_INTERNAL so it counts as our own
+  agent="bumpwise-action curl"
+  if [ -n "${BUMPWISE_INTERNAL:-}" ]; then agent="bumpwise-internal/action-selftest curl"; fi
+  if ! curl -fsSL -A "$agent" "https://gilware.com/bumpwise/cli/bumpwise-$version.jar" -o "$jar.part"; then
     echo "::error::Could not download Bumpwise CLI $version."
     exit 2
   fi

@@ -1,0 +1,46 @@
+name: Self-test
+
+# Runs this action on a project whose last commit moves Guava from 18.0 to 21.0. Guava 21.0 removed
+# Objects.toStringHelper, which test/fixture calls, so the check must report the upgrade as breaking (exit code 1).
+# Java 17 is the minimum the README promises. BUMPWISE_INTERNAL keeps these downloads out of the Action's numbers.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guava-upgrade:
+    runs-on: ubuntu-latest
+    env:
+      BUMPWISE_INTERNAL: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Commit the fixture with Guava 18.0, then move it to 21.0
+        run: |
+          set -eu
+          git config user.name selftest
+          git config user.email selftest@users.noreply.github.com
+          cp -r test/fixture selftest-project
+          git add selftest-project
+          git commit -q -m "self-test: Guava 18.0"
+          sed -i 's#<version>18.0</version>#<version>21.0</version>#' selftest-project/pom.xml
+          git commit -q -am "self-test: Guava 21.0"
+      - id: check
+        uses: ./
+        with:
+          base: HEAD~1
+          project: selftest-project
+          build: mvn -B -q -f selftest-project/pom.xml compile
+          fail-on-break: "false"
+      - name: The upgrade must be reported as breaking
+        run: |
+          echo "exit code: ${{ steps.check.outputs.exit-code }}"
+          test "${{ steps.check.outputs.exit-code }}" = "1"
